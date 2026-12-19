@@ -1,0 +1,15 @@
+BEGIN
+SET
+DO
+INSERT 0 2
+INSERT 0 3
+INSERT 0 2
+DO
+ROLLBACK
+OK: constraints, reconciliation, checkout rollback and repeat call.
+Repeated star refresh: OK: constraints, reconciliation, checkout rollback and repeat call.
+OK: CTE dates and totals, latest payment statuses, customer window results.
+PostgreSQL 16.2
+Second transaction is blocked by the first transaction.
+Недостаточно товара 6 для заказа 9102
+OK: one confirmed order, one movement, final stock 0.

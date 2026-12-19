@@ -1,0 +1,80 @@
+PostgreSQL 16.2
+orders=180807, order_items=542411
+max_parallel_workers_per_gather=0, jit=off, work_mem=4MB
+Before samples (ms): [15.76, 15.324, 16.872, 17.552, 18.543]
+After samples (ms): [1.783, 1.845, 2.031, 2.207, 1.993]
+Median before: 16.872 ms
+Median after: 1.993 ms
+Speedup: 8.47x
+Identical result: 5 rows
+
+BEFORE
+Limit  (cost=11996.30..11996.31 rows=5 width=77) (actual rows=5 loops=1)
+  Buffers: shared hit=5472
+  ->  Sort  (cost=11996.30..11996.31 rows=6 width=77) (actual rows=5 loops=1)
+        Sort Key: (sum(((i.quantity)::numeric * i.unit_price))) DESC, p.product_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=5472
+        ->  Hash Join  (cost=11972.48..11996.22 rows=6 width=77) (actual rows=6 loops=1)
+              Hash Cond: (i.product_id = p.product_id)
+              Buffers: shared hit=5472
+              ->  GroupAggregate  (cost=11971.34..11995.00 rows=6 width=44) (actual rows=6 loops=1)
+                    Group Key: i.product_id
+                    Buffers: shared hit=5471
+                    ->  Sort  (cost=11971.34..11975.27 rows=1572 width=13) (actual rows=1928 loops=1)
+                          Sort Key: i.product_id
+                          Sort Method: quicksort  Memory: 124kB
+                          Buffers: shared hit=5471
+                          ->  Nested Loop  (cost=0.42..11887.88 rows=1572 width=13) (actual rows=1928 loops=1)
+                                Buffers: shared hit=5471
+                                ->  Seq Scan on orders o  (cost=0.00..4779.12 rows=524 width=8) (actual rows=644 loops=1)
+                                      Filter: ((confirmed_at >= '2025-03-01 00:00:00+00'::timestamp with time zone) AND (confirmed_at < '2025-04-01 00:00:00+00'::timestamp with time zone) AND (status = 'confirmed'::text))
+                                      Rows Removed by Filter: 180163
+                                      Buffers: shared hit=1615
+                                ->  Index Scan using order_items_pkey on order_items i  (cost=0.42..13.54 rows=3 width=21) (actual rows=3 loops=644)
+                                      Index Cond: (order_id = o.order_id)
+                                      Buffers: shared hit=3856
+              ->  Hash  (cost=1.06..1.06 rows=6 width=37) (actual rows=6 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on products p  (cost=0.00..1.06 rows=6 width=37) (actual rows=6 loops=1)
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.499 ms
+Execution Time: 16.872 ms
+
+AFTER
+Limit  (cost=7214.02..7214.03 rows=5 width=77) (actual rows=5 loops=1)
+  Buffers: shared hit=3864
+  ->  Sort  (cost=7214.02..7214.03 rows=6 width=77) (actual rows=5 loops=1)
+        Sort Key: s.revenue DESC, p.product_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=3864
+        ->  Hash Join  (cost=7212.85..7213.94 rows=6 width=77) (actual rows=6 loops=1)
+              Hash Cond: (p.product_id = s.product_id)
+              Buffers: shared hit=3864
+              ->  Seq Scan on products p  (cost=0.00..1.06 rows=6 width=37) (actual rows=6 loops=1)
+                    Buffers: shared hit=1
+              ->  Hash  (cost=7212.78..7212.78 rows=6 width=44) (actual rows=6 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    Buffers: shared hit=3863
+                    ->  Subquery Scan on s  (cost=7212.64..7212.78 rows=6 width=44) (actual rows=6 loops=1)
+                          Buffers: shared hit=3863
+                          ->  HashAggregate  (cost=7212.64..7212.72 rows=6 width=44) (actual rows=6 loops=1)
+                                Group Key: i.product_id
+                                Batches: 1  Memory Usage: 24kB
+                                Buffers: shared hit=3863
+                                ->  Nested Loop  (cost=0.84..7192.80 rows=1587 width=13) (actual rows=1928 loops=1)
+                                      Buffers: shared hit=3863
+                                      ->  Index Only Scan using orders_confirmed_at_idx on orders o  (cost=0.42..23.00 rows=529 width=8) (actual rows=644 loops=1)
+                                            Index Cond: ((confirmed_at >= '2025-03-01 00:00:00+00'::timestamp with time zone) AND (confirmed_at < '2025-04-01 00:00:00+00'::timestamp with time zone))
+                                            Heap Fetches: 0
+                                            Buffers: shared hit=7
+                                      ->  Index Scan using order_items_pkey on order_items i  (cost=0.42..13.52 rows=3 width=21) (actual rows=3 loops=644)
+                                            Index Cond: (order_id = o.order_id)
+                                            Buffers: shared hit=3856
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.152 ms
+Execution Time: 1.993 ms
